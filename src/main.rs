@@ -1,13 +1,13 @@
-extern crate gl;
-extern crate glutin;
 #[macro_use] extern crate log;
-extern crate freetype;
-extern crate nalgebra;
-extern crate time;
 
 use paths::Paths;
 use window::Window;
 use std::time::Instant;
+
+use winit::application::ApplicationHandler;
+use winit::event::WindowEvent;
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
+use winit::window::WindowId;
 
 mod texture;
 mod paths;
@@ -21,37 +21,55 @@ mod modelview;
 mod window;
 mod rectangle;
 
-fn main() {
-    use glutin::event::{Event, WindowEvent};
-    use glutin::event_loop::ControlFlow;
+struct App {
+    paths: Paths,
+    window: Option<Window>,
+    last_time: Instant,
+    frames: f64,
+    counter: f64,
+}
 
-    let paths = Paths::new();
-    let events_loop = glutin::event_loop::EventLoop::new();
-    let mut window = Window::new(&paths, &events_loop);
+impl ApplicationHandler for App {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        if self.window.is_none() {
+            self.window = Some(Window::new(&self.paths, event_loop));
+        }
+    }
 
-    let mut last_time = Instant::now();
-    let mut frames = 0.0;
-    let mut counter = 0.0;
-
-    events_loop.run(move |event, _, control_flow| {
-        *control_flow = ControlFlow::Poll;
-
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, _window_id: WindowId,
+                    event: WindowEvent) {
+        let Some(window) = self.window.as_mut() else { return };
         match event {
-            Event::WindowEvent { event, .. } => {
-                match event {
-                    WindowEvent::CloseRequested => {
-                        *control_flow = ControlFlow::Exit;
-                    }
-                    WindowEvent::Resized(size) => {
-                        window.handle_resize(size);
-                    }
-                    _ => {}
-                }
+            WindowEvent::CloseRequested => {
+                event_loop.exit();
             }
-            Event::MainEventsCleared => {
-                window.render_frame(&mut last_time, &mut frames, &mut counter);
+            WindowEvent::Resized(size) => {
+                window.handle_resize(size);
+            }
+            WindowEvent::RedrawRequested => {
+                window.render_frame(&mut self.last_time, &mut self.frames, &mut self.counter);
             }
             _ => {}
         }
-    });
+    }
+
+    fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
+        if let Some(window) = &self.window {
+            window.request_redraw();
+        }
+    }
+}
+
+fn main() {
+    let event_loop = EventLoop::new().unwrap();
+    event_loop.set_control_flow(ControlFlow::Poll);
+
+    let mut app = App {
+        paths: Paths::new(),
+        window: None,
+        last_time: Instant::now(),
+        frames: 0.0,
+        counter: 0.0,
+    };
+    event_loop.run_app(&mut app).unwrap();
 }
