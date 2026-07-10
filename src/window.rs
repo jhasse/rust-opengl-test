@@ -1,9 +1,14 @@
-use glutin::event_loop::EventLoop;
-use glutin::window::WindowBuilder;
-use glutin::{Api, ContextBuilder, GlRequest, WindowedContext, PossiblyCurrent};
-use glutin::event::Event;
-use glutin::dpi::LogicalSize;
+use glutin::config::ConfigTemplateBuilder;
+use glutin::context::{ContextApi, ContextAttributesBuilder, PossiblyCurrentContext, Version};
+use glutin::display::GetGlDisplay;
+use glutin::prelude::*;
+use glutin::surface::{Surface, SurfaceAttributesBuilder, SwapInterval, WindowSurface};
+use glutin_winit::DisplayBuilder;
+use winit::dpi::LogicalSize;
+use winit::event_loop::ActiveEventLoop;
+use winit::raw_window_handle::HasWindowHandle;
 use gl::types::{GLint, GLuint, GLfloat, GLsizeiptr};
+use std::num::NonZeroU32;
 use crate::paths::Paths;
 use crate::shader::Shader;
 use crate::rectangle::Rectangle;
@@ -18,7 +23,9 @@ use crate::engine::game_object::GameObject;
 use crate::menu::Menu;
 
 pub struct Window {
-    ctx: WindowedContext<PossiblyCurrent>,
+    window: winit::window::Window,
+    surface: Surface<WindowSurface>,
+    context: PossiblyCurrentContext,
     shader_programs: ShaderPrograms,
     buffer: GLuint,
     fbo: GLuint,
@@ -31,20 +38,42 @@ pub struct Window {
 }
 
 impl Window {
-    pub fn new(paths: &Paths, events_loop: &EventLoop<()>) -> Window {
+    pub fn new(paths: &Paths, event_loop: &ActiveEventLoop) -> Window {
         let width = 1280u32;
         let height = 720u32;
-        let window_builder = WindowBuilder::new()
+        let window_attributes = winit::window::Window::default_attributes()
             .with_inner_size(LogicalSize::new(width as f64, height as f64))
-            .with_title("rust-opengl-test".to_string());
+            .with_title("rust-opengl-test");
 
-        let context = ContextBuilder::new()
-            .with_gl(GlRequest::Specific(Api::OpenGl, (3, 3)))
-            .with_srgb(true);
+        let (window, gl_config) = DisplayBuilder::new()
+            .with_window_attributes(Some(window_attributes))
+            .build(event_loop, ConfigTemplateBuilder::new(),
+                   |mut configs| configs.next().unwrap())
+            .unwrap();
+        let window = window.unwrap();
+        let raw_window_handle = window.window_handle().unwrap().as_raw();
+        let gl_display = gl_config.display();
 
-        let windowed_context = context.build_windowed(window_builder, events_loop).unwrap();
-        let windowed_context = unsafe { windowed_context.make_current().unwrap() };
-        gl::load_with(|s| windowed_context.get_proc_address(s) as *const std::os::raw::c_void);
+        let context_attributes = ContextAttributesBuilder::new()
+            .with_context_api(ContextApi::OpenGl(Some(Version::new(3, 3))))
+            .build(Some(raw_window_handle));
+        let not_current_context =
+            unsafe { gl_display.create_context(&gl_config, &context_attributes).unwrap() };
+
+        let size = window.inner_size();
+        let surface_attributes = SurfaceAttributesBuilder::<WindowSurface>::new()
+            .with_srgb(Some(true))
+            .build(raw_window_handle,
+                   NonZeroU32::new(size.width.max(1)).unwrap(),
+                   NonZeroU32::new(size.height.max(1)).unwrap());
+        let surface =
+            unsafe { gl_display.create_window_surface(&gl_config, &surface_attributes).unwrap() };
+        let context = not_current_context.make_current(&surface).unwrap();
+        let _ = surface.set_swap_interval(&context, SwapInterval::Wait(NonZeroU32::new(1).unwrap()));
+
+        gl::load_with(|s| {
+            gl_display.get_proc_address(&CString::new(s).unwrap()) as *const std::os::raw::c_void
+        });
 
         let shader_programs = ShaderPrograms::new(&paths);
 
@@ -67,7 +96,7 @@ impl Window {
         let work = Box::new(Menu::new(&shader_programs, &mut face));
 
         let mut this = Window {
-            ctx: windowed_context,
+            window: window, surface: surface, context: context,
             shader_programs: shader_programs, buffer: buffer, fbo: fbo,
             vao: vao, texture: 0, shader_program: shader_program, width: width, height: height,
             work: work,
@@ -170,11 +199,20 @@ impl Window {
         }
     }
 
-    pub fn handle_resize(&mut self, size: glutin::dpi::PhysicalSize<u32>) {
+    pub fn handle_resize(&mut self, size: winit::dpi::PhysicalSize<u32>) {
+        if size.width == 0 || size.height == 0 {
+            return;
+        }
         self.width = size.width;
         self.height = size.height;
-        self.ctx.resize(size);
+        self.surface.resize(&self.context,
+                            NonZeroU32::new(size.width).unwrap(),
+                            NonZeroU32::new(size.height).unwrap());
         self.resize();
+    }
+
+    pub fn request_redraw(&self) {
+        self.window.request_redraw();
     }
 
     pub fn render_frame(&mut self, last_time: &mut std::time::Instant, frames: &mut f64, counter: &mut f64) {
@@ -192,7 +230,7 @@ impl Window {
         if *counter >= 1.0 {
             *frames *= *counter;
             *counter -= 1.0;
-            self.ctx.window().set_title(&format!("clew - FPS: {}", *frames as usize));
+            self.window.set_title(&format!("clew - FPS: {}", *frames as usize));
             *frames = 0.0;
         }
 
@@ -232,7 +270,7 @@ impl Window {
             gl::DrawArrays(gl::TRIANGLE_FAN, 0, 4);
         }
 
-        let _ = self.ctx.swap_buffers();
+        let _ = self.surface.swap_buffers(&self.context);
     }
 }
 
