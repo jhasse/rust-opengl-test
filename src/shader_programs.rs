@@ -1,7 +1,7 @@
+use crate::modelview::Modelview;
 use crate::paths::Paths;
 use crate::shader_program::ShaderProgram;
 use nalgebra::Matrix4;
-use crate::modelview::Modelview;
 
 pub struct ShaderPrograms {
     pub simple: ShaderProgram,
