@@ -1,10 +1,10 @@
 extern crate gl;
 
-use crate::shader::Shader;
 use crate::paths::Paths;
-use gl::types::{GLuint, GLint};
-use std::ffi::CString;
+use crate::shader::Shader;
+use gl::types::{GLint, GLuint};
 use nalgebra::Matrix4;
+use std::ffi::CString;
 use std::mem;
 
 pub struct ShaderProgram {
@@ -21,7 +21,6 @@ impl Drop for ShaderProgram {
     }
 }
 
-
 impl ShaderProgram {
     pub fn new(paths: &Paths, vertex_path: &str, fragment_path: &str) -> ShaderProgram {
         unsafe {
@@ -35,7 +34,11 @@ impl ShaderProgram {
             gl::AttachShader(id, fragment_shader.id);
             gl::LinkProgram(id);
 
-            let mut this = ShaderProgram{ id: id, projection_uniform: -1, modelview_uniform: -1 };
+            let mut this = ShaderProgram {
+                id: id,
+                projection_uniform: -1,
+                modelview_uniform: -1,
+            };
 
             this.use_program();
             this.projection_uniform = this.get_uniform_location("projection");
@@ -65,15 +68,23 @@ impl ShaderProgram {
     pub fn set_modelview_matrix(&self, matrix: &Matrix4<f32>) {
         unsafe {
             gl::UseProgram(self.id);
-            gl::UniformMatrix4fv(self.modelview_uniform, 1, 0,
-                                 mem::transmute(matrix.as_ref()));
+            gl::UniformMatrix4fv(
+                self.modelview_uniform,
+                1,
+                0,
+                mem::transmute(matrix.as_ref()),
+            );
         }
     }
     pub fn set_projection_matrix(&self, matrix: &Matrix4<f32>) {
         unsafe {
             gl::UseProgram(self.id);
-            gl::UniformMatrix4fv(self.projection_uniform, 1, 0,
-                                 mem::transmute(matrix.as_ref()));
+            gl::UniformMatrix4fv(
+                self.projection_uniform,
+                1,
+                0,
+                mem::transmute(matrix.as_ref()),
+            );
         }
     }
 }

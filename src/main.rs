@@ -1,25 +1,26 @@
-#[macro_use] extern crate log;
+#[macro_use]
+extern crate log;
 
 use paths::Paths;
-use window::Window;
 use std::time::Instant;
+use window::Window;
 
 use winit::application::ApplicationHandler;
 use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::WindowId;
 
-mod texture;
+mod engine;
+mod font;
+mod menu;
+mod modelview;
 mod paths;
+mod rectangle;
 mod shader;
 mod shader_program;
 mod shader_programs;
-mod font;
-mod engine;
-mod menu;
-mod modelview;
+mod texture;
 mod window;
-mod rectangle;
 
 struct App {
     paths: Paths,
@@ -36,9 +37,15 @@ impl ApplicationHandler for App {
         }
     }
 
-    fn window_event(&mut self, event_loop: &ActiveEventLoop, _window_id: WindowId,
-                    event: WindowEvent) {
-        let Some(window) = self.window.as_mut() else { return };
+    fn window_event(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        _window_id: WindowId,
+        event: WindowEvent,
+    ) {
+        let Some(window) = self.window.as_mut() else {
+            return;
+        };
         match event {
             WindowEvent::CloseRequested => {
                 event_loop.exit();

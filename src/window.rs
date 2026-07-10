@@ -1,26 +1,26 @@
+use crate::engine::game_object::GameObject;
+use crate::font::face::Face;
+use crate::menu::Menu;
+use crate::paths::Paths;
+use crate::rectangle::Rectangle;
+use crate::shader::Shader;
+use crate::shader_programs::ShaderPrograms;
+use freetype;
+use gl;
+use gl::types::{GLfloat, GLint, GLsizeiptr, GLuint, GLvoid};
 use glutin::config::ConfigTemplateBuilder;
 use glutin::context::{ContextApi, ContextAttributesBuilder, PossiblyCurrentContext, Version};
 use glutin::display::GetGlDisplay;
 use glutin::prelude::*;
 use glutin::surface::{Surface, SurfaceAttributesBuilder, SwapInterval, WindowSurface};
 use glutin_winit::DisplayBuilder;
+use nalgebra;
+use std;
+use std::ffi::CString;
+use std::num::NonZeroU32;
 use winit::dpi::LogicalSize;
 use winit::event_loop::ActiveEventLoop;
 use winit::raw_window_handle::HasWindowHandle;
-use gl::types::{GLint, GLuint, GLfloat, GLsizeiptr};
-use std::num::NonZeroU32;
-use crate::paths::Paths;
-use crate::shader::Shader;
-use crate::rectangle::Rectangle;
-use gl;
-use std;
-use std::ffi::CString;
-use nalgebra;
-use crate::shader_programs::ShaderPrograms;
-use freetype;
-use crate::font::face::Face;
-use crate::engine::game_object::GameObject;
-use crate::menu::Menu;
 
 pub struct Window {
     window: winit::window::Window,
@@ -47,8 +47,9 @@ impl Window {
 
         let (window, gl_config) = DisplayBuilder::new()
             .with_window_attributes(Some(window_attributes))
-            .build(event_loop, ConfigTemplateBuilder::new(),
-                   |mut configs| configs.next().unwrap())
+            .build(event_loop, ConfigTemplateBuilder::new(), |mut configs| {
+                configs.next().unwrap()
+            })
             .unwrap();
         let window = window.unwrap();
         let raw_window_handle = window.window_handle().unwrap().as_raw();
@@ -57,19 +58,28 @@ impl Window {
         let context_attributes = ContextAttributesBuilder::new()
             .with_context_api(ContextApi::OpenGl(Some(Version::new(3, 3))))
             .build(Some(raw_window_handle));
-        let not_current_context =
-            unsafe { gl_display.create_context(&gl_config, &context_attributes).unwrap() };
+        let not_current_context = unsafe {
+            gl_display
+                .create_context(&gl_config, &context_attributes)
+                .unwrap()
+        };
 
         let size = window.inner_size();
         let surface_attributes = SurfaceAttributesBuilder::<WindowSurface>::new()
             .with_srgb(Some(true))
-            .build(raw_window_handle,
-                   NonZeroU32::new(size.width.max(1)).unwrap(),
-                   NonZeroU32::new(size.height.max(1)).unwrap());
-        let surface =
-            unsafe { gl_display.create_window_surface(&gl_config, &surface_attributes).unwrap() };
+            .build(
+                raw_window_handle,
+                NonZeroU32::new(size.width.max(1)).unwrap(),
+                NonZeroU32::new(size.height.max(1)).unwrap(),
+            );
+        let surface = unsafe {
+            gl_display
+                .create_window_surface(&gl_config, &surface_attributes)
+                .unwrap()
+        };
         let context = not_current_context.make_current(&surface).unwrap();
-        let _ = surface.set_swap_interval(&context, SwapInterval::Wait(NonZeroU32::new(1).unwrap()));
+        let _ =
+            surface.set_swap_interval(&context, SwapInterval::Wait(NonZeroU32::new(1).unwrap()));
 
         gl::load_with(|s| {
             gl_display.get_proc_address(&CString::new(s).unwrap()) as *const std::os::raw::c_void
@@ -96,9 +106,17 @@ impl Window {
         let work = Box::new(Menu::new(&shader_programs, &mut face));
 
         let mut this = Window {
-            window: window, surface: surface, context: context,
-            shader_programs: shader_programs, buffer: buffer, fbo: fbo,
-            vao: vao, texture: 0, shader_program: shader_program, width: width, height: height,
+            window: window,
+            surface: surface,
+            context: context,
+            shader_programs: shader_programs,
+            buffer: buffer,
+            fbo: fbo,
+            vao: vao,
+            texture: 0,
+            shader_program: shader_program,
+            width: width,
+            height: height,
             work: work,
         };
 
@@ -116,24 +134,28 @@ impl Window {
             // framebuffer
             gl::GenFramebuffers(1, &mut fbo);
             gl::BindFramebuffer(gl::FRAMEBUFFER, fbo);
-            gl::FramebufferRenderbuffer(gl::FRAMEBUFFER, gl::COLOR_ATTACHMENT0, gl::RENDERBUFFER,
-                                        buffer);
+            gl::FramebufferRenderbuffer(
+                gl::FRAMEBUFFER,
+                gl::COLOR_ATTACHMENT0,
+                gl::RENDERBUFFER,
+                buffer,
+            );
 
             let vertexes: [GLfloat; 16] = [
                 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 0.0, // texture coordinates
-                -1.0, -1.0,
-                -1.0, 1.0,
-                1.0, 1.0,
-                1.0, -1.0
+                -1.0, -1.0, -1.0, 1.0, 1.0, 1.0, 1.0, -1.0,
             ];
 
             let mut vbo: GLuint = 0;
             gl::GenBuffers(1, &mut vbo);
             assert!(vbo != 0);
             gl::BindBuffer(gl::ARRAY_BUFFER, vbo);
-            gl::BufferData(gl::ARRAY_BUFFER,
-                           (vertexes.len() * std::mem::size_of::<GLfloat>()) as GLsizeiptr,
-                           std::mem::transmute(&vertexes[0]), gl::STATIC_DRAW);
+            gl::BufferData(
+                gl::ARRAY_BUFFER,
+                (vertexes.len() * std::mem::size_of::<GLfloat>()) as GLsizeiptr,
+                std::mem::transmute(&vertexes[0]),
+                gl::STATIC_DRAW,
+            );
 
             assert!(gl::CheckFramebufferStatus(gl::FRAMEBUFFER) == gl::FRAMEBUFFER_COMPLETE);
 
@@ -143,19 +165,30 @@ impl Window {
             gl::BindVertexArray(vao);
             gl::UseProgram(shader_program);
 
-
-            let pos_attrib = gl::GetAttribLocation(shader_program,
-                                                   CString::new("position").unwrap().as_ptr());
+            let pos_attrib =
+                gl::GetAttribLocation(shader_program, CString::new("position").unwrap().as_ptr());
             assert!(pos_attrib >= 0);
-            gl::VertexAttribPointer(pos_attrib as GLuint, 2, gl::FLOAT, gl::FALSE, 0,
-                                    std::mem::transmute(8 * std::mem::size_of::<GLfloat>()));
+            gl::VertexAttribPointer(
+                pos_attrib as GLuint,
+                2,
+                gl::FLOAT,
+                gl::FALSE,
+                0,
+                (8 * std::mem::size_of::<GLfloat>()) as *const GLvoid,
+            );
             gl::EnableVertexAttribArray(pos_attrib as GLuint);
 
-            let tex_attrib = gl::GetAttribLocation(shader_program,
-                                                   CString::new("texcoord").unwrap().as_ptr());
+            let tex_attrib =
+                gl::GetAttribLocation(shader_program, CString::new("texcoord").unwrap().as_ptr());
             assert!(tex_attrib >= 0);
-            gl::VertexAttribPointer(tex_attrib as GLuint, 2, gl::FLOAT, gl::FALSE, 0,
-                                    std::ptr::null());
+            gl::VertexAttribPointer(
+                tex_attrib as GLuint,
+                2,
+                gl::FLOAT,
+                gl::FALSE,
+                0,
+                std::ptr::null(),
+            );
             gl::EnableVertexAttribArray(tex_attrib as GLuint);
 
             gl::BindVertexArray(0);
@@ -179,22 +212,36 @@ impl Window {
 
             gl::GenTextures(1, &mut self.texture);
             gl::BindTexture(gl::TEXTURE_2D, self.texture);
-            gl::TexImage2D(gl::TEXTURE_2D, 0, gl::RGB as i32, self.width as i32, self.height as i32,
-                           0, gl::RGB, gl::UNSIGNED_BYTE, std::ptr::null());
+            gl::TexImage2D(
+                gl::TEXTURE_2D,
+                0,
+                gl::RGB as i32,
+                self.width as i32,
+                self.height as i32,
+                0,
+                gl::RGB,
+                gl::UNSIGNED_BYTE,
+                std::ptr::null(),
+            );
             gl::TexParameteri(gl::TEXTURE_2D, gl::TEXTURE_MAG_FILTER, gl::NEAREST as i32);
             gl::TexParameteri(gl::TEXTURE_2D, gl::TEXTURE_MIN_FILTER, gl::NEAREST as i32);
             gl::TexParameteri(gl::TEXTURE_2D, gl::TEXTURE_WRAP_S, gl::CLAMP_TO_EDGE as i32);
             gl::TexParameteri(gl::TEXTURE_2D, gl::TEXTURE_WRAP_T, gl::CLAMP_TO_EDGE as i32);
 
             gl::BindFramebuffer(gl::FRAMEBUFFER, self.fbo);
-            gl::FramebufferTexture2D(gl::FRAMEBUFFER, gl::COLOR_ATTACHMENT0, gl::TEXTURE_2D,
-                                     self.texture, 0);
+            gl::FramebufferTexture2D(
+                gl::FRAMEBUFFER,
+                gl::COLOR_ATTACHMENT0,
+                gl::TEXTURE_2D,
+                self.texture,
+                0,
+            );
 
             assert!(gl::CheckFramebufferStatus(gl::FRAMEBUFFER) == gl::FRAMEBUFFER_COMPLETE);
 
             gl::Viewport(0, 0, self.width as i32, self.height as i32);
             let mut projection: nalgebra::Matrix4<f32> = nalgebra::Matrix4::<f32>::identity();
-            projection[(0,0)] = self.height as f32 / self.width as f32;
+            projection[(0, 0)] = self.height as f32 / self.width as f32;
             self.shader_programs.set_projection_matrix(&projection);
         }
     }
@@ -205,9 +252,11 @@ impl Window {
         }
         self.width = size.width;
         self.height = size.height;
-        self.surface.resize(&self.context,
-                            NonZeroU32::new(size.width).unwrap(),
-                            NonZeroU32::new(size.height).unwrap());
+        self.surface.resize(
+            &self.context,
+            NonZeroU32::new(size.width).unwrap(),
+            NonZeroU32::new(size.height).unwrap(),
+        );
         self.resize();
     }
 
@@ -215,7 +264,12 @@ impl Window {
         self.window.request_redraw();
     }
 
-    pub fn render_frame(&mut self, last_time: &mut std::time::Instant, frames: &mut f64, counter: &mut f64) {
+    pub fn render_frame(
+        &mut self,
+        last_time: &mut std::time::Instant,
+        frames: &mut f64,
+        counter: &mut f64,
+    ) {
         use std::time::Instant;
 
         let triangle = create_triangle(&self.shader_programs);
@@ -230,7 +284,8 @@ impl Window {
         if *counter >= 1.0 {
             *frames *= *counter;
             *counter -= 1.0;
-            self.window.set_title(&format!("clew - FPS: {}", *frames as usize));
+            self.window
+                .set_title(&format!("clew - FPS: {}", *frames as usize));
             *frames = 0.0;
         }
 
@@ -250,7 +305,8 @@ impl Window {
         unsafe {
             gl::ClearColor(0.5, 0.5, 0.5, 1.0);
         }
-        self.shader_programs.set_uniform(&self.shader_programs.modelview);
+        self.shader_programs
+            .set_uniform(&self.shader_programs.modelview);
         unsafe {
             gl::DrawArrays(gl::TRIANGLES, 0, 3);
         }
@@ -274,17 +330,12 @@ impl Window {
     }
 }
 
-
 struct Triangle {
     vao: GLuint,
 }
 
 fn create_triangle(shader_programs: &ShaderPrograms) -> Triangle {
-    static VERTICES: [GLfloat; 6] = [
-        0.0, 0.2,
-        0.5, -0.5,
-        -0.5, -0.5
-    ];
+    static VERTICES: [GLfloat; 6] = [0.0, 0.2, 0.5, -0.5, -0.5, -0.5];
 
     unsafe {
         let mut vao: GLuint = 0;
@@ -294,9 +345,12 @@ fn create_triangle(shader_programs: &ShaderPrograms) -> Triangle {
         let mut vbo: GLuint = 0;
         gl::GenBuffers(1, &mut vbo);
         gl::BindBuffer(gl::ARRAY_BUFFER, vbo);
-        gl::BufferData(gl::ARRAY_BUFFER,
-                       (VERTICES.len() * std::mem::size_of::<GLfloat>()) as GLsizeiptr,
-                       std::mem::transmute(&VERTICES[0]), gl::STATIC_DRAW);
+        gl::BufferData(
+            gl::ARRAY_BUFFER,
+            (VERTICES.len() * std::mem::size_of::<GLfloat>()) as GLsizeiptr,
+            std::mem::transmute(&VERTICES[0]),
+            gl::STATIC_DRAW,
+        );
 
         shader_programs.simple.use_program();
 
@@ -307,6 +361,6 @@ fn create_triangle(shader_programs: &ShaderPrograms) -> Triangle {
         let uni_color = shader_programs.simple.get_uniform_location("triangleColor");
         gl::Uniform3f(uni_color, 1.0, 1.0, 0.0);
 
-        Triangle{vao: vao}
+        Triangle { vao: vao }
     }
 }
