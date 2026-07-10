@@ -2,7 +2,7 @@ extern crate gl;
 extern crate log;
 
 use crate::shader_programs::ShaderPrograms;
-use gl::types::{GLfloat, GLint, GLsizei, GLsizeiptr, GLuint};
+use gl::types::{GLfloat, GLint, GLsizei, GLsizeiptr, GLuint, GLvoid};
 use std;
 use std::mem;
 
@@ -84,7 +84,7 @@ impl Texture {
                 gl::FLOAT,
                 gl::FALSE,
                 0,
-                mem::transmute(8 * std::mem::size_of::<GLfloat>()),
+                (8 * std::mem::size_of::<GLfloat>()) as *const GLvoid,
             );
             gl::EnableVertexAttribArray(pos_attrib);
 

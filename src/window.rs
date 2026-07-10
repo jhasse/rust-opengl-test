@@ -7,7 +7,7 @@ use crate::shader::Shader;
 use crate::shader_programs::ShaderPrograms;
 use freetype;
 use gl;
-use gl::types::{GLfloat, GLint, GLsizeiptr, GLuint};
+use gl::types::{GLfloat, GLint, GLsizeiptr, GLuint, GLvoid};
 use glutin::config::ConfigTemplateBuilder;
 use glutin::context::{ContextApi, ContextAttributesBuilder, PossiblyCurrentContext, Version};
 use glutin::display::GetGlDisplay;
@@ -174,7 +174,7 @@ impl Window {
                 gl::FLOAT,
                 gl::FALSE,
                 0,
-                std::mem::transmute(8 * std::mem::size_of::<GLfloat>()),
+                (8 * std::mem::size_of::<GLfloat>()) as *const GLvoid,
             );
             gl::EnableVertexAttribArray(pos_attrib as GLuint);
 
